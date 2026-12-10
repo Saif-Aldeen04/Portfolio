@@ -318,9 +318,6 @@ fetch("data/gitResponse.json")
   .then(response => response.json())
   .then(data => {
 
-    const totalRepoCount = data.data.user.repoCount.totalCount;
-    const Contributions = data.data.user.contributionsCollection.contributionCalendar.totalContributions;
-    const TotalPr = data.data.mergedPRs.issueCount;
     const followerCount = data.data.user.followers.totalCount;
 
     const languages = data.data.user.languageBreakdown;
@@ -348,17 +345,6 @@ fetch("data/gitResponse.json")
 
         languageLegend.appendChild(item);
     });
-
-    const RepoCount = document.getElementById("repoCount");
-    RepoCount.dataset.target = totalRepoCount;
-
-
-    const TotalCont = document.getElementById("contributionCount");
-    TotalCont.dataset.target = Contributions;
-
-    const TotalPR = document.getElementById("prCount");
-    TotalPR.dataset.target = TotalPr;
-
 
     const TotalFollowers = document.getElementById("followerCount");
     TotalFollowers.dataset.target = followerCount;
@@ -455,17 +441,64 @@ const projectDetails = {
     features:['Encrypted local storage for sensitive credentials','Fast CLI workflow for day-to-day usage','Simple design for managing multiple accounts','Lightweight tool focused on security and usability'],
     tech:['Python','Cryptography'],
     link:'https://github.com/Saif-Aldeen04/Passwordy'
+  },
+  proj3:{
+    title:'ClientSec AI',
+    badge:'AI Security Analysis',
+    desc:'An AI-assisted tool for analyzing client-side security in authorized websites. It combines scoped crawling, static JavaScript analysis, an interactive dashboard, and PDF reporting.',
+    features:['Crawls in-scope website pages with configurable depth and page limits','Statically analyzes collected JavaScript for client-side security issues','Runs specialized AI auditors for OWASP issues, exposed secrets, and business-logic risks','Presents findings in a Streamlit dashboard and downloadable PDF report'],
+    tech:['Python','Groq','Streamlit','Esprima'],
+    link:'https://github.com/Saif-Aldeen04/ClientSec_AI'
   }
 };
 const modalOverlay = document.getElementById('modalOverlay');
 const modalBox = document.getElementById('modalBox');
+let modalReturnFocus = null;
+function openModal(){
+  modalReturnFocus = document.activeElement;
+  document.body.classList.add('modal-open');
+  modalOverlay.classList.add('active');
+  modalBox.focus();
+}
+function closeModal(){
+  if(!modalOverlay.classList.contains('active')) return;
+  modalOverlay.classList.remove('active');
+  document.body.classList.remove('modal-open');
+  if(modalReturnFocus instanceof HTMLElement) modalReturnFocus.focus({preventScroll:true});
+  modalReturnFocus = null;
+}
+const vulnerabilityFindings = [
+  {name:'SQL Injection', category:'sqli', severity:'Critical', details:'A weakness in how input is handled in database operations was reported. Depending on access controls and query scope, it may affect the confidentiality or integrity of stored data.'},
+  {name:'Deleted Owner Account Remains Active in Organization', category:'account-lifecycle', severity:'High', details:'The deleted account was reported to remain listed as an active organization owner, potentially leaving owner-only administrative functions without an accessible owner.'},
+  {name:'Account Deletion Flow Inconsistency', category:'account-lifecycle', severity:'Low', details:'HackerOne marked this submission as a duplicate and stated that the underlying issue had already been addressed. Target identity and technical details are withheld.'},
+  {name:'Full Path Disclosure', category:'information-disclosure', severity:'Medium', details:'Error responses were reported to reveal internal filesystem locations, which can expose application and deployment structure.'},
+  {name:'Verbose Error Messages in Production', category:'information-disclosure', severity:'Medium', details:'Production error responses were reported to disclose exception and implementation details, making internal application behavior easier to map.'},
+  {name:'API Token Exposed in URL', category:'credential-exposure', severity:'Medium', details:'Tokens included in URLs may be retained in browser history, server logs, and intermediary systems.'},
+  {name:'Server Version Disclosure', category:'information-disclosure', severity:'Low', details:'HTTP responses were reported to reveal server software and version information, which can help identify the technology in use.'},
+  {name:'CORS Misconfiguration', category:'security-misconfiguration', severity:'Low', details:'A permissive cross-origin policy was reported. Depending on endpoint access and browser credentials, this may allow unintended sites to read responses.'},
+  {name:'DNS Zone Transfer', category:'dns-misconfiguration', severity:'Low', details:'A generic DNS configuration finding. Severity is provisional and depends on the sensitivity of the affected records; target and technical details are withheld.'},
+  {name:'Manager Can Delete Owner-Created Shifts', category:'bac', severity:'Low', details:'A Manager account was reported to be able to delete shifts created by the organization owner, which may disrupt scheduling records.'},
+  {name:'Self-XSS in Authenticated Chat', category:'xss', severity:'Informative', details:'The report demonstrated script execution from user-supplied chat content in the submitter’s own authenticated session. HackerOne assessed it as commonly informative because no impact on other users was demonstrated. It is listed transparently but is not counted as an eligible finding.'},
+  {name:'Search Query HTML Injection', category:'html-injection', severity:'Informative', details:'User-supplied search query content was reported to be rendered as HTML in search results. The report is listed as Informative; target identity and technical details are withheld, and it is not included in the finding total.'}
+];
+const vulnerabilityCategories = [
+  {id:'sqli', label:'SQLi · SQL Injection'},
+  {id:'xss', label:'XSS · Cross-Site Scripting'},
+  {id:'html-injection', label:'HTML Injection'},
+  {id:'account-lifecycle', label:'Account Lifecycle'},
+  {id:'information-disclosure', label:'Information Disclosure'},
+  {id:'credential-exposure', label:'Credential Exposure'},
+  {id:'bac', label:'BAC · Broken Access Control'},
+  {id:'security-misconfiguration', label:'Security Misconfiguration'},
+  {id:'dns-misconfiguration', label:'DNS Misconfiguration'}
+];
 document.querySelectorAll('[data-modal]').forEach(card=>{
   card.addEventListener('click', ()=>{
     const d = projectDetails[card.dataset.modal];
     modalBox.innerHTML = `
-      <div class="icon-btn modal-close" id="modalClose">✕</div>
+      <button class="icon-btn modal-close" id="modalClose" type="button" aria-label="Close project details">✕</button>
       <span class="pcard-badge ${d.badge==='Educational Use Only' ? 'badge-warn':'badge-live'} mono">${d.badge}</span>
-      <h2 style="margin:16px 0 12px; font-size:24px;">${d.title}</h2>
+      <h2 id="modalTitle" style="margin:16px 0 12px; font-size:24px;">${d.title}</h2>
       <p style="color:var(--text-dim); line-height:1.7; font-size:14.5px; margin-bottom:20px;">${d.desc}</p>
       <div class="eyebrow">FEATURES</div>
       <ul style="color:var(--text-dim); font-size:14px; line-height:2; padding-left:20px; margin-bottom:20px;">
@@ -474,11 +507,60 @@ document.querySelectorAll('[data-modal]').forEach(card=>{
       <div class="tech-row" style="padding:0 0 22px;">${d.tech.map(t=>`<span class="tech-chip">${t}</span>`).join('')}</div>
       ${d.link ? `<a href="${d.link}" target="_blank" rel="noopener" class="btn btn-primary magnetic">View on GitHub →</a>` : `<button class="btn btn-primary magnetic" style="cursor:default;" disabled>Coming Soon...</button>`}
     `;
-    modalOverlay.classList.add('active');
-    document.getElementById('modalClose').addEventListener('click', ()=> modalOverlay.classList.remove('active'));
+    openModal();
+    document.getElementById('modalClose').addEventListener('click', closeModal);
   });
 });
-modalOverlay.addEventListener('click', (e)=>{ if(e.target===modalOverlay) modalOverlay.classList.remove('active'); });
+document.getElementById('vulnerabilityCount').addEventListener('click', ()=>{
+  const severityCounts = ['Critical','High','Medium','Low','Informative'].map(severity=>({
+    severity,
+    count:vulnerabilityFindings.filter(finding=>finding.severity===severity).length
+  }));
+  modalBox.innerHTML = `
+    <button class="icon-btn modal-close" id="modalClose" type="button" aria-label="Close vulnerability details">✕</button>
+    <span class="eyebrow">EXTERNAL REPORTS</span>
+    <h2 id="modalTitle" style="margin:16px 0 12px; font-size:24px;">Vulnerability Findings</h2>
+    <p style="color:var(--text-dim); line-height:1.6; font-size:13px;">Twelve reports are listed, including one duplicate and two Informative submissions; these are not included in the finding total. Target identities and technical details are withheld.</p>
+    <div class="finding-stats" aria-label="Severity breakdown">
+      ${severityCounts.map(item=>`
+        <div class="finding-stat">
+          <span class="finding-severity finding-${item.severity.toLowerCase()}">${item.severity}</span>
+          <strong>${item.count}</strong>
+        </div>
+      `).join('')}
+    </div>
+    <p class="finding-stats-note">Counts reflect the severity labels shown below, including the Low-labeled duplicate submission.</p>
+    ${vulnerabilityCategories.map(category=>{
+      const findings = vulnerabilityFindings.filter(finding=>finding.category===category.id);
+      if(!findings.length) return '';
+      return `
+        <div class="finding-category">
+          <div class="finding-category-title">
+            <span>${category.label}</span>
+            <span class="finding-category-count">${findings.length}</span>
+          </div>
+          <ul class="finding-list">
+            ${findings.map(finding=>`
+              <li>
+                <details class="finding-detail">
+                  <summary class="finding-row">
+                    <span class="finding-title">${finding.name}</span>
+                    <span class="finding-severity finding-${finding.severity.toLowerCase()}">${finding.severity}</span>
+                  </summary>
+                  <div class="finding-details">${finding.details}</div>
+                </details>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      `;
+    }).join('')}
+    <p class="finding-note">Additional findings can be added as their details are confirmed.</p>
+  `;
+  openModal();
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+});
+modalOverlay.addEventListener('click', (e)=>{ if(e.target===modalOverlay) closeModal(); });
 
 /* ---------- command palette ---------- */
 const cmdkOverlay = document.getElementById('cmdkOverlay');
@@ -556,7 +638,7 @@ cmdkInput?.addEventListener('input', ()=> renderCmdk(cmdkInput.value));
 cmdkOverlay?.addEventListener('click', (e)=>{ if(e.target===cmdkOverlay) closeCmdk(); });
 document.addEventListener('keydown', (e)=>{
   if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); cmdkOverlay && cmdkOverlay.classList.contains('active') ? closeCmdk() : openCmdk(); }
-  if(e.key==='Escape'){ closeCmdk(); closeMobileNav(); modalOverlay && modalOverlay.classList.remove('active'); }
+  if(e.key==='Escape'){ closeCmdk(); closeMobileNav(); closeModal(); }
 });
 
 /* ---------- resume button fallback ---------- */
